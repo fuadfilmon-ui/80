@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="am">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KING BINGO ROYAL - FULL VERSION</title>
+    <style>
+        :root { --gold: #ffd700; --orange: #ff6600; --dark-bg: #0d0d0d; --card-bg: #1a1a1a; }
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: var(--dark-bg); color: white; margin: 0; text-align: center; }
+        
+        /* Top Navigation Bar */
+        .top-bar { display: grid; grid-template-columns: repeat(4, 1fr); background: #000; padding: 12px; border-bottom: 2px solid var(--gold); position: sticky; top: 0; z-index: 100; }
+        .top-bar div { font-size: 10px; font-weight: bold; color: #888; }
+        .top-bar span { display: block; color: var(--gold); font-size: 14px; margin-top: 4px; }
+
+        .screen { display: none; padding: 15px; animation: fadeIn 0.4s ease-in; }
+        .active { display: block; }
+        @keyframes fadeIn { from {opacity: 0;} to {opacity: 1;} }
+
+        /* Card Selection Grid */
+        .pool-header { color: var(--gold); margin: 15px 0 10px; font-size: 18px; }
+        .pool-container { background: var(--card-bg); border-radius: 15px; padding: 12px; border: 1px solid #333; margin-bottom: 10px; }
+        .pool { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; height: 280px; overflow-y: auto; padding: 5px; }
+        .c-btn { background: #262626; color: #ddd; border: 1px solid #444; padding: 12px 0; border-radius: 8px; cursor: pointer; font-weight: bold; font-size: 14px; transition: 0.2s; }
+        .c-btn.selected { background: var(--gold); color: black; border-color: white; box-shadow: 0 0 15px rgba(255,215,0,0.4); transform: scale(1.05); }
+
+        /* Preview Card Section */
+        #preview-box { background: rgba(255,255,255,0.05); padding: 15px; border-radius: 12px; border: 1px dashed var(--gold); margin: 10px 0; display: none; }
+        .mini-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; max-width: 180px; margin: 10px auto; }
+        .mini-cell { background: white; color: black; font-size: 11px; font-weight: bold; padding: 6px 0; border-radius: 3px; }
+
+        /* Game UI */
+        .ball-zone { margin: 20px 0; position: relative; }
+        .ball-outer { width: 100px; height: 100px; background: white; border-radius: 50%; margin: 0 auto; border: 6px solid var(--gold); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 25px rgba(255,215,0,0.3); }
+        .ball-inner { color: black; font-size: 50px; font-weight: 900; }
+        
+        .bingo-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; background: #222; padding: 10px; border-radius: 12px; border: 2px solid var(--gold); margin: 15px 0; }
+        .cell { aspect-ratio: 1; background: white; color: black; display: flex; align-items: center; justify-content: center; font-weight: 900; border-radius: 6px; font-size: 18px; position: relative; }
+        .cell.marked { background: #28a745 !important; color: white !important; transform: scale(0.9); box-shadow: inset 0 0 10px rgba(0,0,0,0.3); }
+        .cell.king-cell { background: #007bff; color: white; font-size: 10px; }
+
+        /* Buttons */
+        .btn-action { background: linear-gradient(var(--orange), #d35400); border: none; padding: 18px; width: 100%; border-radius: 35px; color: white; font-size: 20px; font-weight: bold; cursor: pointer; box-shadow: 0 4px 15px rgba(211,84,0,0.4); transition: 0.2s; }
+        .btn-action:active { transform: translateY(3px); box-shadow: none; }
+        
+        #timer { font-size: 100px; font-weight: 900; color: var(--gold); text-shadow: 0 0 20px rgba(255,215,0,0.5); }
+    </style>
+</head>
+<body>
+
+    <audio id="snd-click" src="https://www.soundjay.com/buttons/sounds/button-16.mp3"></audio>
+    <audio id="snd-ball" src="https://www.soundjay.com/buttons/sounds/button-09.mp3"></audio>
+    <audio id="snd-win" src="https://www.soundjay.com/human/sounds/applause-01.mp3"></audio>
+
+    <div id="scr-select" class="screen active">
+        <div class="top-bar">
+            <div>WALLET<span id="w1">36.00</span></div>
+            <div>STAKE<span>10.00</span></div>
+            <div>LEVEL<span>KING</span></div>
+            <div>STATUS<span>LIVE</span></div>
+        </div>
+        
+        <h2 class="pool-header">KING BINGO ROYAL</h2>
+        <div class="pool-container">
+            <div class="pool" id="pool"></div>
+        </div>
+
+        <div id="preview-box">
+            <div style="font-size:12px; color:var(--gold); font-weight:bold;">የካርቴላ #<span id="pre-id">0</span> ቁጥሮች</div>
+            <div class="mini-grid" id="mini-grid"></div>
+        </div>
+
+        <button class="btn-action" onclick="prepareGame()">JOIN GAME</button>
+    </div>
+
+    <div id="scr-wait" class="screen">
+        <h2 style="margin-top:80px; color:var(--gold);">ተጫዋቾች በመግባት ላይ...</h2>
+        <div id="timer">30</div>
+        <p style="font-size:18px;">ተጫዋቾች: <span id="p-count">23</span>/180</p>
+        <p>የተመረጠ ካርቴላ: #<span id="wait-card-id">0</span></p>
+    </div>
+
+    <div id="scr-game" class="screen">
+        <div class="ball-zone">
+            <div class="ball-outer"><div class="ball-inner" id="ball">-</div></div>
+        </div>
+        <div style="background:#333; padding:5px; border-radius:5px; margin-bottom:10px; font-size:12px;">CARD #<span id="game-card-id">0</span></div>
+        <div class="bingo-grid" id="grid"></div>
+        <button class="btn-action" onclick="claimBingo()">BINGO!</button>
+    </div>
+
+    <script>
+        let wallet = 36.00;
+        let selectedCard = null;
+        let cardData = {};
+        let calledNumbers = [];
+        let gameActive = false;
+
+        function playSound(id) {
+            const s = document.getElementById(id);
+            s.currentTime = 0;
+            s.play().catch(e => console.log("Audio play failed"));
+        }
+
+        // Initialize 200 Cards
+        function initSystem() {
+            const pool = document.getElementById('pool');
+            for(let i=1; i<=200; i++) {
+                let nums = [];
+                const ranges = [[1,15], [16,30], [31,45], [46,60], [61,75]];
+                ranges.forEach(r => {
+                    let col = [];
+                    while(col.length < 5) {
+                        let n = Math.floor(Math.random()*(r[1]-r[0]+1)) + r[0];
+                        if(!col.includes(n)) col.push(n);
+                    }
+                    nums.push(...col);
+                });
+                nums[12] = 'KING';
+                cardData[i] = nums;
+
+                let btn = document.createElement('button');
+                btn.className = 'c-btn';
+                btn.innerText = i;
+                btn.onclick = () => handleSelection(i, btn);
+                pool.appendChild(btn);
+            }
+        }
+
+        function handleSelection(id, btn) {
+            playSound('snd-click');
+            selectedCard = id;
+            document.querySelectorAll('.c-btn').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            
+            // Show Preview
+            const preview = document.getElementById('preview-box');
+            preview.style.display = 'block';
+            document.getElementById('pre-id').innerText = id;
+            const miniGrid = document.getElementById('mini-grid');
+            miniGrid.innerHTML = '';
+            cardData[id].forEach(n => {
+                miniGrid.innerHTML += `<div class="mini-cell">${n === 'KING' ? '*' : n}</div>`;
+            });
+        }
+
+        function prepareGame() {
+            if(!selectedCard) return alert("እባክዎ መጀመሪያ ካርቴላ ይምረጡ!");
+            if(wallet < 10) return alert("በቂ ብር የለዎትም!");
+            
+            playSound('snd-click');
+            wallet -= 10;
+            document.getElementById('w1').innerText = wallet.toFixed(2);
+            document.getElementById('wait-card-id').innerText = selectedCard;
+            
+            document.getElementById('scr-select').classList.remove('active');
+            document.getElementById('scr-wait').classList.add('active');
+            
+            let timeLeft = 30;
+            let timerInterval = setInterval(() => {
+                timeLeft--;
+                document.getElementById('timer').innerText = timeLeft;
+                // Random player count effect
+                document.getElementById('p-count').innerText = 23 + (30 - timeLeft) * 5;
+                
+                if(timeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    startGame();
+                }
+            }, 1000);
+        }
+
+        function startGame() {
+            gameActive = true;
+            document.getElementById('scr-wait').classList.remove('active');
+            document.getElementById('scr-game').classList.add('active');
+            document.getElementById('game-card-id').innerText = selectedCard;
+            
+            const grid = document.getElementById('grid');
+            grid.innerHTML = '';
+            cardData[selectedCard].forEach(n => {
+                const isKing = n === 'KING';
+                grid.innerHTML += `<div class="cell ${isKing ? 'king-cell' : ''}" id="num-${n}">${n}</div>`;
+            });
+
+            // Start Ball Drawing
+            let gameLoop = setInterval(() => {
+                if(!gameActive || calledNumbers.length >= 75) {
+                    clearInterval(gameLoop);
+                    return;
+                }
+
+                let drawn;
+                do { drawn = Math.floor(Math.random() * 75) + 1; } while(calledNumbers.includes(drawn));
+                
+                calledNumbers.push(drawn);
+                playSound('snd-ball');
+                document.getElementById('ball').innerText = drawn;
+                
+                const matchedCell = document.getElementById(`num-${drawn}`);
+                if(matchedCell) {
+                    matchedCell.classList.add('marked');
+                }
+            }, 4000);
+        }
+
+        function claimBingo() {
+            const hits = document.querySelectorAll('.cell.marked').length;
+            // Winning rule: approximately 12 hits for 4 lines
+            if(hits >= 12) {
+                gameActive = false;
+                playSound('snd-win');
+                alert("BINGO! እንኳን ደስ አለዎት! 1,800 ብር አሸንፈዋል!");
+                location.reload();
+            } else {
+                alert("ስህተት! ካርቴላው ገና አልተዘጋም።");
+            }
+        }
+
+        window.onload = initSystem;
+    </script>
+</body>
+</html>
